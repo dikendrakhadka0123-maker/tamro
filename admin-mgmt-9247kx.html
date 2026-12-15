@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TAMRO Admin</title>
+<style>html,body{margin:0;height:100%;background:#1a1a2e}body{display:flex;align-items:center;justify-content:center;color:#fff;font:700 16px system-ui,sans-serif}</style>
+</head><body>TAMRO…
+<script>
+/* TAMRO Admin — own address so the phone keeps this app separate from the others.
+   It loads the one real app file (/index.html) in admin mode. Nothing to edit here. */
+(function(){
+  fetch('/',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.text();}).then(function(t){
+    var m=t.match(/ADMIN_ACCESS_KEY\s*=\s*'([^']+)'/);if(!m)throw 0;var q='key='+encodeURIComponent(m[1]);
+    history.replaceState(history.state,'',location.pathname+'?'+q+location.hash);
+    t=t.split("'./sw.js'").join("'/sw.js'");
+    document.open();document.write(t);document.close();
+  }).catch(function(){location.replace('/');});
+})();
+</script></body></html>
