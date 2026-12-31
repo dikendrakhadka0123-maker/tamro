@@ -1245,7 +1245,6 @@ body.is-customer .tm-legal{display:block}
       <div class="login-btn-wrap">
         <button class="login-btn" onclick="doLogin()"><span class="login-btn-icon">🔐</span> Login to Admin</button>
       </div>
-      <span class="forgot" onclick="showOTP()">Forgot password?</span>
     </div>
   </div>
   <div class="syncbar" id="syncbar">✅ Changes synced to all customers!</div>
@@ -1784,17 +1783,8 @@ body.is-customer .tm-legal{display:block}
     </div>
     <div class="agrp" id="agrp-account" style="display:none">
     <div class="asec" style="padding-top:0">
-      <div class="abox orange"><h4>🔑 Change Password</h4>
-        <div class="fg" style="margin-bottom:7px"><label>Current</label><input type="password" id="cpw1" placeholder="Current password"></div>
-        <div class="fg" style="margin-bottom:7px"><label>New</label><input type="password" id="cpw2" placeholder="New password"></div>
-        <div class="fg" style="margin-bottom:7px"><label>Confirm</label><input type="password" id="cpw3" placeholder="Confirm password"></div>
-        <button class="pbtn" onclick="changePw()">🔑 Change Password</button>
-        <div style="margin-top:1rem;padding-top:.9rem;border-top:1px dashed var(--border)">
-          <div style="font-size:.75rem;font-weight:800;color:#333;text-transform:uppercase;letter-spacing:.4px;margin-bottom:.4rem">🛟 Recovery Phrase</div>
-          <p style="font-size:.72rem;color:var(--muted);margin-bottom:.6rem">Used only for "Forgot password?" on the login screen. Not shown or sent anywhere — write it down somewhere safe (paper, password manager). At least 8 characters, the longer and more random the better.</p>
-          <input type="text" id="recoveryPhraseInput" placeholder="e.g. a memorable but hard-to-guess phrase" style="padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;font-size:.85rem;width:100%;outline:none;margin-bottom:.5rem">
-          <button class="pbtn gray" onclick="setRecoveryPhrase()">💾 Set / Update Recovery Phrase</button>
-        </div>
+      <div class="abox orange"><h4>🔑 Admin Password</h4>
+        <p style="font-size:.8rem;margin:0">One password for every phone and browser. To change it, open your Supabase project → <b>Edge Functions → Secrets</b> and edit <b>STAFF_ADMIN_PASS</b> (username: <b>STAFF_ADMIN_USER</b>).</p>
       </div>
     </div>
     </div>
@@ -7204,7 +7194,7 @@ function showView(name){
 }
 
 // ══ LOGIN ═════════════════════════════════════════════
-function getAuth(){const s=localStorage.getItem(K.AUTH);return s?JSON.parse(s):{u:'TAMRO',p:'tamro123',recoveryHash:null};}
+function getAuth(){const s=localStorage.getItem(K.AUTH);return s?JSON.parse(s):{u:'',p:'',recoveryHash:null};}
 function saveAuth(o){localStorage.setItem(K.AUTH,JSON.stringify(o));}
 // SHA-256 hash, hex-encoded. Used so the recovery phrase itself is never
 // stored or displayed anywhere — only this one-way hash of it is kept.
@@ -7242,7 +7232,22 @@ function _registerLoginFailure(){
   _saveLoginLockState(s);
 }
 function _clearLoginLock(){_saveLoginLockState({fails:0,until:0,lockSec:30});}
-function doLogin(){if(_isLoginLocked())return;const u=document.getElementById('luser').value.trim();const p=document.getElementById('lpass').value;const a=getAuth();if(u===a.u&&p===a.p){_clearLoginLock();staffLogin({role:'admin',user:u,pass:p}).then(function(r){if(!r.ok&&r.status===503)showNotif('⚠️ Admin password is not set on the server yet');else if(!r.ok&&r.status)showNotif('⚠️ Server sign-in: '+r.error);});loggedIn=true;document.getElementById('lscreen').classList.remove('on');document.getElementById('acontent').classList.add('visible');document.getElementById('lerr').textContent='';document.getElementById('dmin').value=disc.min;_offersFillAdmin();document.getElementById('dpct').value=disc.pct;document.getElementById('dmax').value=disc.max;const ar=localStorage.getItem(K.REPLY);if(ar){const el=document.getElementById('autoreply');if(el)el.value=ar;}const qp=localStorage.getItem(K.QRPAY);if(qp){const prev=document.getElementById('qrpayPrev');if(prev)prev.innerHTML=`<img src="${qp}" style="width:100%;height:100%;object-fit:contain;border-radius:8px">`;}renderFoodList();renderTicker();renderDboys();renderManagers();renderDboyLocations();renderPromos();renderHours();renderCatManager();updateCatSelect();renderComboAdmin();renderAdBanner();renderAdBannerAdmin();adminStartOrdersPolling();loadPetrolSettingsUI();renderLocationsAdmin();renderRestaurantRegistry();renderDailyRestaurantSummary();renderAppActivity();autoCleanOldOrders();renderFlaggedList();renderCashCollection();const _sp=localStorage.getItem('tsearch1');if(_sp){const _spi=document.getElementById('searchPlaceholderInput');if(_spi)_spi.value=_sp;}showNotif('Welcome back, TAMRO! 👋');}else{_registerLoginFailure();document.getElementById('lerr').textContent='❌ Wrong username or password';}}
+function _adminEnter(){loggedIn=true;document.getElementById('lscreen').classList.remove('on');document.getElementById('acontent').classList.add('visible');document.getElementById('lerr').textContent='';document.getElementById('dmin').value=disc.min;_offersFillAdmin();document.getElementById('dpct').value=disc.pct;document.getElementById('dmax').value=disc.max;const ar=localStorage.getItem(K.REPLY);if(ar){const el=document.getElementById('autoreply');if(el)el.value=ar;}const qp=localStorage.getItem(K.QRPAY);if(qp){const prev=document.getElementById('qrpayPrev');if(prev)prev.innerHTML=`<img src="${qp}" style="width:100%;height:100%;object-fit:contain;border-radius:8px">`;}renderFoodList();renderTicker();renderDboys();renderManagers();renderDboyLocations();renderPromos();renderHours();renderCatManager();updateCatSelect();renderComboAdmin();renderAdBanner();renderAdBannerAdmin();adminStartOrdersPolling();loadPetrolSettingsUI();renderLocationsAdmin();renderRestaurantRegistry();renderDailyRestaurantSummary();renderAppActivity();autoCleanOldOrders();renderFlaggedList();renderCashCollection();const _sp=localStorage.getItem('tsearch1');if(_sp){const _spi=document.getElementById('searchPlaceholderInput');if(_spi)_spi.value=_sp;}showNotif('Welcome back, TAMRO! 👋');}
+// The password is checked by the SERVER, so the same one works in Safari, the home-screen app and on any phone.
+// This phone's copy is only a fallback for when there is no internet (and only after one successful sign-in here).
+var _loginBusy=false;
+async function doLogin(){
+  if(_loginBusy||_isLoginLocked())return;
+  var u=document.getElementById('luser').value.trim(),p=document.getElementById('lpass').value,err=document.getElementById('lerr');
+  if(!u||!p){err.textContent='Enter username and password';return;}
+  _loginBusy=true;err.textContent='Checking…';
+  var r;try{r=await staffLogin({role:'admin',user:u,pass:p});}finally{_loginBusy=false;}
+  var a=getAuth(),local=!!a.p&&u===a.u&&p===a.p;
+  if(r.ok){a.u=u;a.p=p;saveAuth(a);_clearLoginLock();_adminEnter();return;}
+  if(local&&(!r.status||r.status===503||r.status>=500)){_clearLoginLock();_adminEnter();showNotif('⚠️ Server sign-in: '+r.error);return;}
+  if(r.status===401){_registerLoginFailure();err.textContent='❌ Wrong username or password';return;}
+  err.textContent='⚠️ '+r.error;
+}
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!loggedIn)doLogin();});
 function doLogout(){loggedIn=false;document.getElementById('lscreen').classList.add('on');document.getElementById('acontent').classList.remove('visible');document.getElementById('luser').value='';document.getElementById('lpass').value='';}
 
@@ -9298,7 +9303,7 @@ async function cancelMyOrder(){
 // version of the file has been deployed to GitHub, every customer's
 // browser (Chrome, Safari, home screen icon) will detect it and
 // reload automatically — no cache clearing, no reinstalling, ever.
-const APP_VERSION='2026-12-31-1'; // bump on EVERY release: open phones compare this with the live file and reload themselves
+const APP_VERSION='2026-12-31-2'; // bump on EVERY release: open phones compare this with the live file and reload themselves
 try{var _vt=document.getElementById('appVersionTag');if(_vt)_vt.textContent=APP_VERSION;}catch(e){}
 async function _checkAppVersion(){
   // Never auto-reload admin — they may be mid-edit on menu, banner, or
