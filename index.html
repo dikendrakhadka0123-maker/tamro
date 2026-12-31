@@ -2118,7 +2118,7 @@ body.is-customer .tm-legal{display:block}
     <div class="vn-f"><label>Your selling price to TAMRO (Rs.)</label><input id="vnFPrice" type="number" inputmode="numeric" min="1" placeholder="e.g. 150"></div>
     <div class="vn-f"><label>Category</label><select id="vnFCat"></select></div>
     <div class="vn-f" id="vnFVegWrap"><label>Type</label><select id="vnFVeg"><option value="nonveg">Non-veg</option><option value="veg">Veg</option></select></div>
-    <div class="vn-f" id="vnFWeightWrap" style="display:none"><label>Weight / size in kg (optional)</label><input id="vnFWeight" type="number" step="0.01" min="0" placeholder="e.g. 1"></div>
+    <div class="vn-f" id="vnFWeightWrap" style="display:none"><label>Weight / size *</label><div style="display:flex;gap:.5rem"><input id="vnFWeight" type="number" inputmode="decimal" step="any" min="0" placeholder="Write number, e.g. 1 or 500" style="flex:1;min-width:0"><select id="vnFWeightUnit" style="width:100px"><option value="kg">kg</option><option value="g">gram</option></select></div></div>
     <div class="db-lerr" id="vnFErr"></div>
     <div style="display:flex;gap:.6rem"><button class="vn-btn alt" style="flex:1" onclick="vnCloseForm()">Cancel</button><button class="vn-btn" style="flex:2" id="vnSaveBtn" onclick="vnSaveItem()">Save</button></div>
   </div></div>
@@ -6645,15 +6645,16 @@ function _initMealReminders(){
 
 // ══ Top 5 favourites this week (most ordered in the last 7 days) ══════════
 var _topWeek=null;
-try{_topWeek=JSON.parse(localStorage.getItem('tamro_topweek')||'null');}catch(e){}
+try{_topWeek=JSON.parse(localStorage.getItem('tamro_topweek2')||'null');}catch(e){}
+function _topKey(rest,name){return String(rest||'').trim().toLowerCase()+'|'+String(name||'').trim().toLowerCase();}
 async function loadTopWeek(){
   if(!IS_CUSTOMER)return;
   try{
-    var r=await fetch(SB_URL+'/rest/v1/rpc/top_foods_week',{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},body:'{}'});
+    var r=await fetch(SB_URL+'/rest/v1/rpc/top_foods_ranked',{method:'POST',headers:{'apikey':SB_KEY,'Authorization':'Bearer '+SB_KEY,'Content-Type':'application/json'},body:'{}'});
     if(!r.ok)return;
     var rows=await r.json(),m={};
-    (rows||[]).forEach(function(x){if(x&&x.name)m[String(x.name).trim().toLowerCase()]=Number(x.qty)||0;});
-    _topWeek=m;try{localStorage.setItem('tamro_topweek',JSON.stringify(m));}catch(e){}
+    (rows||[]).forEach(function(x){if(x&&x.name)m[_topKey(x.restaurant,x.name)]=[Number(x.orders7)||0,Number(x.orders30)||0,Number(x.qty30)||0];});
+    _topWeek=m;try{localStorage.setItem('tamro_topweek2',JSON.stringify(m));}catch(e){}
     renderTopWeek();
   }catch(e){}
 }
@@ -6664,10 +6665,12 @@ function renderTopWeek(){
   var vis=foods.filter(function(f){return f&&_segOf(f)==='food'&&f.available!==false&&_foodVisibleForBranch(f);});
   if(vis.length<2){el.innerHTML='';return;}
   var cnt=_topWeek||{};
-  var scored=vis.map(function(f){var c=cnt[String(f.name||'').trim().toLowerCase()]||0;var rd=null;try{rd=getRating(f.id);}catch(e){}
-    return {f:f,c:c,s:(f.popular?0.5:0)+(rd&&rd.avg?Number(rd.avg)/10:0)};});
-  scored.sort(function(a,b){return (b.c-a.c)||(b.s-a.s)||(a.f.price-b.f.price);});
-  var top=scored.slice(0,5),real=top.filter(function(x){return x.c>0;}).length;
+  // Counted per restaurant + dish, so the same dish name at another restaurant does not borrow its orders
+  var scored=vis.map(function(f){var c=cnt[_topKey(f.restaurant,f.name)]||[0,0,0];var rd=null;try{rd=getRating(f.id);}catch(e){}
+    return {f:f,c:c[0],c30:c[1],q:c[2],s:(f.popular?0.5:0)+(rd&&rd.avg?Number(rd.avg)/10:0)};});
+  scored.sort(function(a,b){return (b.c-a.c)||(b.c30-a.c30)||(b.q-a.q)||(b.s-a.s)||(a.f.price-b.f.price);});
+  var real=scored.filter(function(x){return x.c>0;}).length;
+  var top=(real>=3?scored.filter(function(x){return x.c>0;}):scored).slice(0,5);
   var h=real>=3?'🔥 Top 5 favourites this week':'⭐ Popular picks';
   var sub=real>=3?'Most ordered by customers in the last 7 days':'Customers love these';
   el.innerHTML='<div style="margin:.2rem 1.2rem .8rem"><div style="font-family:\'Playfair Display\',serif;font-weight:800;font-size:1rem">'+h+'</div><div style="font-size:.72rem;color:var(--muted);margin-bottom:.5rem">'+sub+'</div>'+
@@ -6676,7 +6679,7 @@ function renderTopWeek(){
       return '<div style="flex:0 0 132px;background:#fff;border-radius:14px;box-shadow:var(--sh);overflow:hidden;position:relative">'+
         '<div style="position:absolute;top:6px;left:6px;background:var(--p);color:#fff;border-radius:50px;min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:.74rem;z-index:1;padding:0 6px">#'+(i+1)+'</div>'+
         '<div style="height:86px;background:linear-gradient(135deg,#ffecd2,#fcb69f);display:flex;align-items:center;justify-content:center;overflow:hidden">'+img+'</div>'+
-        '<div style="padding:7px 8px"><div style="font-weight:800;font-size:.8rem;line-height:1.2;height:2.4em;overflow:hidden">'+_nEsc(f.name)+'</div>'+
+        '<div style="padding:7px 8px"><div style="font-weight:800;font-size:.8rem;line-height:1.2;height:2.4em;overflow:hidden">'+_nEsc(f.name)+'</div>'+(f.restaurant?'<div style="font-size:.64rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+_nEsc(f.restaurant)+'</div>':'')+
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:5px;gap:4px"><span style="color:var(--p);font-weight:800;font-size:.82rem">Rs.'+f.price+'</span>'+
         '<button type="button" onclick="addCart('+f.id+')" style="background:'+(inc?'#27ae60':'var(--p)')+';color:#fff;border:none;border-radius:50px;padding:5px 10px;font-family:\'DM Sans\',sans-serif;font-weight:800;font-size:.72rem;cursor:pointer">'+(inc?'✓'+cart[f.id]:'+ Add')+'</button></div></div></div>';}).join('')+'</div></div>';
 }
@@ -9295,7 +9298,7 @@ async function cancelMyOrder(){
 // version of the file has been deployed to GitHub, every customer's
 // browser (Chrome, Safari, home screen icon) will detect it and
 // reload automatically — no cache clearing, no reinstalling, ever.
-const APP_VERSION='2026-12-30-5'; // bump on EVERY release: open phones compare this with the live file and reload themselves
+const APP_VERSION='2026-12-31-1'; // bump on EVERY release: open phones compare this with the live file and reload themselves
 try{var _vt=document.getElementById('appVersionTag');if(_vt)_vt.textContent=APP_VERSION;}catch(e){}
 async function _checkAppVersion(){
   // Never auto-reload admin — they may be mid-edit on menu, banner, or
@@ -9647,7 +9650,7 @@ function vnOpenForm(id){
   document.getElementById('vnFormTitle').textContent=it?'Edit item':'New item';
   document.getElementById('vnId').value=it?it.id:'';
   document.getElementById('vnFName').value=it?it.name:'';document.getElementById('vnFDesc').value=it?it.descr:'';
-  document.getElementById('vnFPrice').value=it?it.price:'';document.getElementById('vnFWeight').value=it&&it.weight?it.weight:'';
+  document.getElementById('vnFPrice').value=it?it.price:'';var w=it?Number(it.weight)||0:0,sm=w>0&&w<1;document.getElementById('vnFWeight').value=w?(sm?Math.round(w*1000):w):'';document.getElementById('vnFWeightUnit').value=sm?'g':'kg';
   var cat=document.getElementById('vnFCat');if(it){if(![].some.call(cat.options,function(o){return o.value===it.category;})){var o=document.createElement('option');o.textContent=it.category;cat.appendChild(o);}cat.value=it.category;}else cat.selectedIndex=0;
   document.getElementById('vnFVeg').value=it?it.veg:'nonveg';
   var pv=document.getElementById('vnPhotoPrev');pv.src=it&&it.photo?it.photo:'';pv.style.visibility=(it&&it.photo)?'visible':'hidden';
@@ -9666,8 +9669,10 @@ async function vnSaveItem(){
   var err=document.getElementById('vnFErr'),btn=document.getElementById('vnSaveBtn');
   var name=document.getElementById('vnFName').value.trim(),price=parseFloat(document.getElementById('vnFPrice').value);
   if(!name){err.textContent='Enter the item name';return;}if(!(price>0)){err.textContent='Enter your price';return;}
+  var needW=document.getElementById('vnFWeightWrap').style.display!=='none',wg=(parseFloat(document.getElementById('vnFWeight').value)||0)/(document.getElementById('vnFWeightUnit').value==='g'?1000:1);
+  if(needW&&!(wg>0)){err.textContent='Write the weight number and choose kg or gram';document.getElementById('vnFWeight').focus();return;}
   var id=document.getElementById('vnId').value;
-  var body={id:id?parseInt(id):undefined,name:name,descr:document.getElementById('vnFDesc').value.trim(),price:price,category:document.getElementById('vnFCat').value,veg:document.getElementById('vnFVeg').value,weight:parseFloat(document.getElementById('vnFWeight').value)||0};
+  var body={id:id?parseInt(id):undefined,name:name,descr:document.getElementById('vnFDesc').value.trim(),price:price,category:document.getElementById('vnFCat').value,veg:document.getElementById('vnFVeg').value,weight:needW?wg:0};
   if(vnPhoto)body.photo=vnPhoto;
   if(!id){var ex=vnItems.find(function(x){return x.id===0;});}
   btn.disabled=true;btn.textContent='Saving…';err.textContent='';
