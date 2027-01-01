@@ -3753,6 +3753,7 @@ async function adminUpdateStatus(id,newStatus,dboyName,btn){
       const restPattern=/🏪 \*([^\n*]+)\*\n((?:(?:• |   ↳ )[^\n]+\n?)*)/g;
       let m;
       const _discRatio1=_extractDiscountRatio(msg);
+      if(_foodsIsFallback){try{await fetchGS();}catch(e){}}
       while((m=restPattern.exec(msg))!==null){
         const restName=m[1].trim();
         const items=_priceOrderItems(m[2],thisOrder.location_id,_discRatio1,restName);
@@ -8690,7 +8691,26 @@ async function refreshDailyRestaurantSummary(){
   const _rn=await recoverMissingRestaurantOrders(true);
   showNotif(_rn?'✅ Summary refreshed — recovered '+_rn+' missing order'+(_rn>1?'s':'')+'!':'✅ Summary refreshed!');
 }
+// A saved cost of Rs.0 means the phone that recorded the order did not have the buying price.
+// Fill it from the menu (same restaurant only — never another restaurant's price) and save it.
+// Lines the admin edited by hand are left exactly as entered.
+function _healRestCosts(){
+  try{
+    if(!IS_ADMIN||!loggedIn||_foodsIsFallback||!foods.length)return;
+    var log=JSON.parse(localStorage.getItem(K.REST_ORDERS)||'{}'),changed=false;
+    Object.keys(log).forEach(function(day){Object.keys(log[day]||{}).forEach(function(rest){(log[day][rest]||[]).forEach(function(e){
+      if(e.editedAt)return;
+      (e.items||[]).forEach(function(i){
+        if(i.buyTotal)return;
+        var f=_findFoodByNameAndRestaurant(i.name,rest,e.location_id);
+        if(f&&f.buyPrice>0){i.buyTotal=Math.round(f.buyPrice*i.qty);changed=true;}
+      });
+    });});});
+    if(changed){localStorage.setItem(K.REST_ORDERS,JSON.stringify(log));syncLogsToGS();}
+  }catch(e){console.log('_healRestCosts',e);}
+}
 function renderDailyRestaurantSummary(){
+  _healRestCosts();
   const el=document.getElementById('dailyRestaurantSummary');if(!el)return;
   const log=JSON.parse(localStorage.getItem(K.REST_ORDERS)||'{}');
   // Sort days newest first
@@ -8788,6 +8808,7 @@ async function renderRestaurantMonthlySheets(){
   // Reuse the app's existing sync pipeline (proper merge incl. deleted-day
   // tombstones) instead of duplicating that logic here.
   try{ await fetchGS(); }catch(e){ console.log('renderRestaurantMonthlySheets fetch err:',e); }
+  _healRestCosts();
   const log=JSON.parse(localStorage.getItem(K.REST_ORDERS)||'{}');
   const days=Object.keys(log);
   if(!days.length){el.innerHTML='<p style="font-size:.82rem;color:var(--muted)">No restaurant orders logged yet.</p>';return;}
@@ -9303,7 +9324,7 @@ async function cancelMyOrder(){
 // version of the file has been deployed to GitHub, every customer's
 // browser (Chrome, Safari, home screen icon) will detect it and
 // reload automatically — no cache clearing, no reinstalling, ever.
-const APP_VERSION='2026-12-31-2'; // bump on EVERY release: open phones compare this with the live file and reload themselves
+const APP_VERSION='2027-01-01-1'; // bump on EVERY release: open phones compare this with the live file and reload themselves
 try{var _vt=document.getElementById('appVersionTag');if(_vt)_vt.textContent=APP_VERSION;}catch(e){}
 async function _checkAppVersion(){
   // Never auto-reload admin — they may be mid-edit on menu, banner, or
@@ -11613,6 +11634,7 @@ async function dbUpdateStatus(id,status,paymentMethod){
       const restPattern=/🏪 \*([^\n*]+)\*\n((?:(?:• |   ↳ )[^\n]+\n?)*)/g;
       let m;
       const _discRatio3=_extractDiscountRatio(msg);
+      if(_foodsIsFallback){try{await fetchGS();}catch(e){}}
       while((m=restPattern.exec(msg))!==null){
         const restName=m[1].trim();
         const items=_priceOrderItems(m[2],orderForLog.location_id,_discRatio3,restName);
